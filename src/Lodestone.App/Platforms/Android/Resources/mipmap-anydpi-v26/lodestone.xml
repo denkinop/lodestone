@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background>
+    <color android:color="#1A1A1A" />
+  </background>
+  <foreground>
+    <!-- Center the circular part of the artwork and keep the flames inside the launcher mask. -->
+    <inset android:drawable="@drawable/lodestone_artwork"
+           android:insetLeft="26.5%" android:insetRight="24.5%"
+           android:insetTop="22.5%" android:insetBottom="28.5%" />
+  </foreground>
+</adaptive-icon>
