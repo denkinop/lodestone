@@ -94,7 +94,7 @@ const iconPath = (id: number) => `data:image/webp;base64,${weather.value[id].ico
 
 <template>
   <main class="weather-page">
-    <PageHeading title="天气查询">
+    <PageHeading title="天气">
       <div class="weather-clock" aria-label="艾欧泽亚时间">
         <UiIcon :name="clock.daylight ? 'sun' : 'moon'" :size="19" />
         <span>ET <strong>{{ clock.text }}</strong></span>

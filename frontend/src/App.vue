@@ -437,7 +437,7 @@ onBeforeUnmount(() => {
         <WeatherPage v-if="screen === 'weather' && exd" :catalog="exd.catalog" />
       </KeepAlive>
       <main v-if="screen === 'weather' && !exd" class="weather-page">
-        <PageHeading title="天气查询" />
+        <PageHeading title="天气" />
         <section class="paper settings-row">
           <span role="status">{{ exdLoading ? '正在读取天气数据…' : '无法读取天气数据' }}</span>
           <button v-if="!exdLoading" class="secondary" type="button" @click="loadExd">重试</button>
@@ -486,7 +486,7 @@ onBeforeUnmount(() => {
 
       <main v-if="screen === 'profile' || (profile && preparingPortrait === profile.portraitRoot)"
         v-show="screen === 'profile'" class="profile-page">
-        <PageHeading title="角色信息" />
+        <PageHeading title="角色" />
         <div v-if="profile" class="profile-layout">
           <CharacterDetails :key="profileKey" :character="profile" :active="screen === 'profile'"
             :job-sync-notice="jobSyncNotice" @job-sync="handleJobSync"

@@ -105,17 +105,17 @@ onBeforeUnmount(() => clearInterval(ticker))
       </div>
     </PageHeading>
 
-    <section class="home-banner" aria-label="官方推荐" aria-roledescription="轮播" @keydown.left.prevent="banners.length > 1 && moveBanner(-1)"
+    <section class="home-banner" aria-label="官方资讯" aria-roledescription="轮播" @keydown.left.prevent="banners.length > 1 && moveBanner(-1)"
       @keydown.right.prevent="banners.length > 1 && moveBanner(1)">
       <img :key="bannerImage" class="banner-image" :src="bannerImage" alt="" referrerpolicy="no-referrer"
         @error="imageFailed($event, banner?.id)">
       <div class="banner-shade"></div>
       <div class="banner-content">
-        <span v-if="banner" class="banner-label">官方推荐</span>
+        <span v-if="banner" class="banner-label">官方资讯</span>
         <h2 v-if="banner"><a :href="banner.url" target="_blank" rel="noopener noreferrer">{{ banner.title }}</a></h2>
         <template v-else>
-          <h2>官方推荐</h2>
-          <p role="status">{{ bannerLoading ? '正在加载推荐…' : bannerFailed ? '暂时无法读取官方推荐。' : '暂无官方推荐。' }}</p>
+          <h2>官方资讯</h2>
+          <p role="status">{{ bannerLoading ? '正在加载官方资讯…' : bannerFailed ? '暂时无法读取官方资讯。' : '暂无官方资讯。' }}</p>
           <button v-if="bannerFailed" class="banner-retry" type="button" @click="loadBanners">重试</button>
         </template>
       </div>
