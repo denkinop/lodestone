@@ -3,16 +3,15 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using Lodestone.Core.Auth;
 using Lodestone.Core.Community;
-using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
-using WinWindow = Microsoft.UI.Xaml.Window;
 
 namespace Lodestone.App;
 
 internal sealed class CommunityBrowser
 {
-    private WinWindow? window;
-    private WebView2? webView;
+    private const ulong HwndMessage = unchecked((ulong)-3);
+    private CoreWebView2Controller? controller;
+    private bool opening;
     private RisingStonesSession? session;
     private IReadOnlyList<CommunityLoginCookie> federatedCookies = [];
     private Func<SavedCommunityCookie[], Task>? saveCookies;
@@ -21,6 +20,8 @@ internal sealed class CommunityBrowser
     private Uri? jobLoginCheckUri;
     private Uri? allowedRoleChange;
     private bool selectingRole;
+
+    private bool HasBrowser => opening || controller is not null;
 
     internal void SetSession(RisingStonesSession? replacement, IReadOnlyList<CommunityLoginCookie> cookies,
         Func<SavedCommunityCookie[], Task>? save = null)
@@ -33,7 +34,7 @@ internal sealed class CommunityBrowser
 
     internal async Task ResumeAsync(Uri? callback, int? code)
     {
-        if (session is not { } current || window is not null)
+        if (session is not { } current || HasBrowser)
             return;
         if (callback is null && federatedCookies.Count == 0)
         {
@@ -41,22 +42,22 @@ internal sealed class CommunityBrowser
             return;
         }
         if (!await OpenAsync(callback ?? RisingStonesSession.Entry, ticketOnlyProfile: callback is not null)
-            && ReferenceEquals(session, current) && window is null)
+            && ReferenceEquals(session, current) && !HasBrowser)
             current.RequireConfirmation(code);
     }
 
     internal async Task ResumeSavedAsync(IReadOnlyList<SavedCommunityCookie> cookies)
     {
-        if (session is not { } current || window is not null)
+        if (session is not { } current || HasBrowser)
             return;
         if ((cookies.Count == 0 || !await OpenAsync(RisingStonesSession.Portal, ticketOnlyProfile: true, cookies))
-            && ReferenceEquals(session, current) && window is null)
+            && ReferenceEquals(session, current) && !HasBrowser)
             current.RequireConfirmation();
     }
 
     private async Task<bool> ReadJobsAsync()
     {
-        if (webView?.CoreWebView2 is not { } core || session is not { } current || !InPortal(core) || !current.BeginJobRead())
+        if (controller?.CoreWebView2 is not { } core || session is not { } current || !InPortal(core) || !current.BeginJobRead())
             return false;
         var revision = generation;
         var request = jobReadUri = OfficialRequest(RisingStonesSession.ProfileUrl);
@@ -94,7 +95,7 @@ internal sealed class CommunityBrowser
 
     internal async Task<string?> SelectRoleAsync(CommunityCharacter target, Func<bool> isCurrentCharacter)
     {
-        if (webView?.CoreWebView2 is not { } core || session is not { CanSelectRole: true } current || !InPortal(core))
+        if (controller?.CoreWebView2 is not { } core || session is not { CanSelectRole: true } current || !InPortal(core))
             return "石之家登录验证后才能切换角色。";
         if (selectingRole || jobLoginCheckUri is not null || current.Snapshot.JobsStatus == "loading")
             return "石之家正在读取角色信息。";
@@ -153,35 +154,12 @@ internal sealed class CommunityBrowser
     {
         if (session is not { } current)
             return false;
-        if (window is not null)
+        if (HasBrowser)
             return true;
         var revision = ++generation;
-        var browser = new WebView2();
-        var shell = new WinWindow { Title = "石之家 · 盛趣官方登录", Content = browser };
-        window = shell;
-        webView = browser;
+        opening = true;
         bool AllowsPage(Uri uri) => savedCookies is not null ? RisingStonesSession.IsPortal(uri)
             : RisingStonesSession.IsAllowedPage(uri) && (!ticketOnlyProfile || uri.Host != "login.u.sdo.com");
-        shell.AppWindow.Closing += (_, args) =>
-        {
-            if (window == shell)
-            {
-                args.Cancel = true;
-                shell.AppWindow.Hide();
-            }
-        };
-        shell.Closed += (_, _) =>
-        {
-            if (window != shell)
-                return;
-            window = null;
-            webView = null;
-            generation++;
-            browser.Close();
-            current.Closed();
-        };
-        shell.Activate();
-        shell.AppWindow.Hide();
         _ = WaitForSessionAsync(revision, current);
 
         try
@@ -190,14 +168,20 @@ internal sealed class CommunityBrowser
                 Path.Combine(FileSystem.CacheDirectory, "community-webview"), null);
             if (generation != revision)
                 return false;
-            var controller = environment.CreateCoreWebView2ControllerOptions();
-            controller.IsInPrivateModeEnabled = true;
-            controller.ProfileName = "LodestoneCommunity-" + Guid.NewGuid().ToString("N");
-            await browser.EnsureCoreWebView2Async(environment, controller);
+            var options = environment.CreateCoreWebView2ControllerOptions();
+            options.IsInPrivateModeEnabled = true;
+            options.ProfileName = "LodestoneCommunity-" + Guid.NewGuid().ToString("N");
+            // WebView2 accepts HWND_MESSAGE for a browser that can never appear on screen.
+            var parent = CoreWebView2ControllerWindowReference.CreateFromWindowHandle(HwndMessage);
+            var created = await environment.CreateCoreWebView2ControllerAsync(parent, options);
             if (generation != revision)
+            {
+                created.Close();
                 return false;
+            }
 
-            var core = browser.CoreWebView2;
+            controller = created;
+            var core = created.CoreWebView2;
             core.Settings.IsWebMessageEnabled = false;
             core.Settings.AreDevToolsEnabled = false;
             core.Settings.AreDefaultContextMenusEnabled = false;
@@ -322,7 +306,7 @@ internal sealed class CommunityBrowser
                 }
                 catch (Exception ex) when (ex is COMException or IOException or InvalidOperationException)
                 {
-                    // A navigation or window close can invalidate the observed response stream.
+                    // Navigation or closing the WebView can invalidate the response stream.
                 }
             };
             core.Navigate(entry.AbsoluteUri);
@@ -333,6 +317,11 @@ internal sealed class CommunityBrowser
             if (generation == revision)
                 Close();
             return false;
+        }
+        finally
+        {
+            if (generation == revision)
+                opening = false;
         }
     }
 
@@ -418,7 +407,12 @@ internal sealed class CommunityBrowser
         {
             return null;
         }
-        finally { core.WebResourceResponseReceived -= Receive; }
+        finally
+        {
+            // Closing the controller releases its event handlers.
+            if (generation == revision)
+                core.WebResourceResponseReceived -= Receive;
+        }
     }
 
     private static async Task<byte[]?> ReadResponseAsync(CoreWebView2WebResourceResponseView response, int maxLength)
@@ -442,22 +436,20 @@ internal sealed class CommunityBrowser
         }
         catch (Exception ex) when (ex is COMException or InvalidOperationException)
         {
-            // The window may already have been closed or navigated away.
+            // The WebView may already have been closed or navigated away.
         }
     }
 
     private void Close()
     {
         generation++;
-        var shell = window;
-        var browser = webView;
-        window = null;
-        webView = null;
+        var browser = controller;
+        controller = null;
+        opening = false;
         jobReadUri = null;
         jobLoginCheckUri = null;
         allowedRoleChange = null;
         selectingRole = false;
         browser?.Close();
-        shell?.Close();
     }
 }

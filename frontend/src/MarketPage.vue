@@ -343,8 +343,9 @@ watch([worldId, dataCenterQuery], () => {
   border-radius: 50%;
   background: transparent;
 }
-.market-submit { width: 44px; height: 44px; background: var(--blue); color: white; }
-.market-submit:disabled { background: var(--surface); color: #6e7786; }
+.market-submit { width: 44px; height: 44px; background: var(--blue); color: var(--on-blue); }
+.market-submit:hover:not(:disabled) { background: var(--blue-hover); }
+.market-submit:disabled { background: var(--surface); color: var(--muted); }
 .market-scopes { display: flex; flex-wrap: wrap; align-items: end; gap: 9px 12px; margin: 14px 0 20px; }
 .market-scopes label { display: grid; gap: 5px; flex: 0 1 230px; min-width: 0; color: var(--muted); font-size: .84rem; font-weight: 650; }
 .market-scopes select {

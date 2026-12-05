@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import AppNavigation from './AppNavigation.vue'
+import AppearanceSettings from './AppearanceSettings.vue'
 import CharacterDetails from './CharacterDetails.vue'
 import CharacterSettingsPrompt from './CharacterSettingsPrompt.vue'
 import DatabasePage from './DatabasePage.vue'
@@ -502,7 +503,6 @@ onBeforeUnmount(() => {
           <div class="paper">
             <section aria-labelledby="sdo-provider">
               <div class="settings-row account-provider-row">
-                <span class="section-icon"><UiIcon name="user" :size="18" /></span>
                 <div class="account-provider-copy">
                   <h3 id="sdo-provider">盛趣账号</h3>
                   <p v-if="!showLogin" role="status">{{ game ? '已登录' : restoring || signingOut ? characterPrompt : '登录后即可查看和切换角色。' }}</p>
@@ -556,6 +556,7 @@ onBeforeUnmount(() => {
             <p v-if="status" class="settings-row account-status" role="status">{{ status }}</p>
           </div>
         </section>
+        <AppearanceSettings v-if="screen === 'settings'" />
         <GameVersionSettings v-if="screen === 'settings'" :exd-version="exd?.version"
           :exd-status="exdStatus" :exd-updating="exdUpdating" @update-exd="updateExd" />
       </main>
@@ -587,8 +588,7 @@ onBeforeUnmount(() => {
 .account-provider-row { display: flex; align-items: center; gap: 12px; }
 .account-provider-row h3 { font-size: 1rem; }
 .account-provider-row p { color: var(--muted); font-size: .875rem; }
-.account-provider-row .section-icon, .account-provider-row button { flex: none; }
-.account-provider-row button { margin-left: auto; }
+.account-provider-row button { flex: none; margin-left: auto; }
 .account-provider-copy p { margin-top: 4px; }
 .account-status { color: var(--muted); font-size: .875rem; }
 .community-login-dialog {

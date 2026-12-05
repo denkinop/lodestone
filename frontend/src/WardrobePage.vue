@@ -415,13 +415,13 @@ onBeforeUnmount(() => {
 .wardrobe-camera-height { flex: 1 1 148px; min-height: 0; max-height: 148px; margin-bottom: 4px; pointer-events: auto; }
 .wardrobe-camera button {
   display: grid; place-items: center; flex: none; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line);
-  border-radius: var(--control-radius); background: #ffffffed; color: var(--navy); font-size: 1.12rem;
+  border-radius: 50%; background: var(--paper); color: var(--navy); font-size: 1.12rem;
   pointer-events: auto;
 }
 .wardrobe-camera button:hover { background: var(--blue-light); }
 .wardrobe-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; padding: 9px 12px; }
 .wardrobe-toggle {
-  min-height: 36px; border: 1px solid var(--line); border-radius: 10px; padding: 5px 11px;
+  min-height: 36px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px;
   background: var(--paper); color: var(--muted); font-size: .82rem; font-weight: 650;
 }
 .wardrobe-toggle[aria-pressed='true']:enabled { border-color: var(--blue-border); background: var(--blue-light); color: var(--blue-hover); }
@@ -460,7 +460,7 @@ onBeforeUnmount(() => {
 .wardrobe-dye-button > span:last-child { color: var(--muted); font-weight: 400; }
 .wardrobe-dye-swatch {
   display: block; width: 18px; height: 18px; flex: none; border-radius: 5px;
-  background-color: var(--paper); border: 1px solid #303a4c40;
+  background-color: var(--paper); border: 1px solid var(--blue-border);
 }
 .wardrobe-dye-dialog {
   width: min(490px, calc(100% - 26px)); max-height: min(680px, 82dvh); overflow-y: auto; overscroll-behavior: contain;
@@ -523,7 +523,7 @@ onBeforeUnmount(() => {
   .wardrobe-catalog.is-open {
     position: fixed; z-index: 6; inset: auto 0 0; display: grid; width: min(100%, 640px); max-height: 43dvh;
     margin-inline: auto; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-    border-radius: var(--panel-radius) var(--panel-radius) 0 0; box-shadow: 0 -8px 35px #242d392b;
+    border-radius: var(--panel-radius) var(--panel-radius) 0 0; box-shadow: var(--floating-shadow);
   }
   .wardrobe-close { display: grid; place-items: center; min-width: 44px; padding: 0; }
 }

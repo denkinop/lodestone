@@ -14,8 +14,14 @@ export const jobGroups = [
   { label: '大地使者', jobs: [['min', '采矿工'], ['btn', '园艺工'], ['fsh', '捕鱼人']] },
 ] as const
 
+const baseClasses = [
+  ['gla', '剑术师'], ['pgl', '格斗家'], ['mrd', '斧术师'], ['lnc', '枪术师'], ['arc', '弓箭手'],
+  ['cnj', '幻术师'], ['thm', '咒术师'], ['acn', '秘术师'], ['rog', '双剑师'],
+] as const
+
 type Job = (typeof jobGroups)[number]['jobs'][number]
 export type JobId = Job[0]
+type ClassJobId = JobId | (typeof baseClasses)[number][0]
 
 export interface JobProgress {
   current: JobId | null
@@ -27,33 +33,39 @@ export interface JobSyncNotice {
   action?: 'retry' | 'login'
 }
 
-const names = new Map(jobGroups.flatMap(group => Array.from<Job>(group.jobs)))
-export const jobName = (id: JobId) => names.get(id) ?? id
-export const jobIcon = (id: JobId) => `${import.meta.env.BASE_URL}images/jobs/${id}.png`
+const groupedJobs = jobGroups.flatMap(group => Array.from<Job>(group.jobs))
+const names = new Map<ClassJobId, string>([...groupedJobs, ...baseClasses])
+export const jobName = (id: ClassJobId) => names.get(id) ?? id
+export const jobIcon = (id: ClassJobId) => `${import.meta.env.BASE_URL}images/jobs/${id}.png`
 
-const lobbyJobs: readonly (JobId | string | null)[] = [
-  null, '剑术师', '格斗家', '斧术师', '枪术师', '弓箭手', '幻术师', '咒术师',
+const lobbyJobs: readonly (ClassJobId | null)[] = [
+  null, 'gla', 'pgl', 'mrd', 'lnc', 'arc', 'cnj', 'thm',
   'crp', 'bsm', 'arm', 'gsm', 'ltw', 'wvr', 'alc', 'cul', 'min', 'btn', 'fsh',
-  'pld', 'mnk', 'war', 'drg', 'brd', 'whm', 'blm', '秘术师', 'smn', 'sch', '双剑师',
+  'pld', 'mnk', 'war', 'drg', 'brd', 'whm', 'blm', 'acn', 'smn', 'sch', 'rog',
   'nin', 'mch', 'drk', 'ast', 'sam', 'rdm', 'blu', 'gnb', 'dnc', 'rpr', 'sge', 'vpr', 'pct', 'bst',
 ]
 
+function lobbyJob(id: number | null) {
+  return id === null ? null : lobbyJobs[id] ?? null
+}
+
 export function lobbyJobName(id: number | null) {
-  const job = id === null ? null : lobbyJobs[id]
-  return job ? names.get(job as JobId) ?? job : null
+  const job = lobbyJob(id)
+  return job ? jobName(job) : null
 }
 
 export function lobbyJobIcon(id: number | null) {
-  const job = id === null ? null : lobbyJobs[id]
-  return job && names.has(job as JobId) ? jobIcon(job as JobId) : undefined
+  const job = lobbyJob(id)
+  return job ? jobIcon(job) : undefined
 }
 
 export function communityJobProgress(levels: Record<string, number>, classJobId: number | null): JobProgress | undefined {
   const results: JobProgress['levels'] = {}
-  for (const [id, name] of names) {
+  for (const [id, name] of groupedJobs) {
     if (Object.hasOwn(levels, name)) results[id] = levels[name]
   }
   if (!Object.keys(results).length) return undefined
-  const job = classJobId === null ? null : lobbyJobs[classJobId]
-  return { current: job && names.has(job as JobId) ? job as JobId : null, levels: results }
+  const job = lobbyJob(classJobId)
+  const current = groupedJobs.find(([id]) => id === job)?.[0] ?? null
+  return { current, levels: results }
 }
