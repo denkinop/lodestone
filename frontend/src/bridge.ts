@@ -118,11 +118,31 @@ export interface GameResponse {
   cached: boolean
 }
 
+interface CommunityRole {
+  character: string
+  area: string
+  world: string
+}
+
 export interface CommunityStatus {
   state: string
   jobsStatus: string
-  jobProfile: { character: string; area: string; world: string; levels: Record<string, number> } | null
+  jobProfile: (CommunityRole & { levels: Record<string, number> }) | null
+  selectedRole: (CommunityRole & { unread: number }) | null
 }
+
+export interface SocialPerson { id: string | null; name: string; world: string | null; avatar: string | null }
+export interface SocialCompany {
+  id: string; name: string; world: string | null; logo: string | null; tag: string | null; description: string | null
+  notice: string | null; members: number; activeMembers: number; rank: string | null; grandCompany: string | null; house: string | null
+}
+export interface SocialPost {
+  id: string; author: SocialPerson; time: string | null; title: string | null; body: string
+  images: string[]; likes: number; comments: number
+}
+export interface SocialMention { id: string; sender: SocialPerson; time: string | null; body: string }
+interface SocialPage<T> { items: T[]; more: boolean }
+export interface SocialResult<T> { data: T | null; error: string | null }
 
 declare global {
   interface Window {
@@ -163,6 +183,18 @@ export const cancelGameOperation = (id: string) => invokeClient<boolean>('Cancel
 export const signOutGame = () => invokeClient<boolean>('SignOutGame')
 export const getCommunityStatus = () => invokeClient<CommunityStatus | null>('GetCommunityStatus')
 export const selectCommunityCharacter = (id: string) => invokeClient<string | null>('SelectCommunityCharacter', [id])
+export const getSocialFeed = (id: string, choice: 'all' | 'company', page: number) =>
+  invokeClient<SocialResult<SocialPage<SocialPost>>>('GetSocialFeed', [id, choice === 'company', page])
+export const getSocialFriends = (id: string) => invokeClient<SocialResult<SocialPerson[]>>('GetSocialFriends', [id])
+export const getSocialCompany = (id: string) => invokeClient<SocialResult<{ company: SocialCompany | null }>>('GetSocialCompany', [id])
+export const getSocialMembers = (id: string) => invokeClient<SocialResult<SocialPerson[]>>('GetSocialMembers', [id])
+export const getSocialInbox = (id: string, page: number) => invokeClient<SocialResult<SocialPage<SocialMention>>>('GetSocialInbox', [id, page])
+export const getSocialUnread = (id: string) => invokeClient<SocialResult<{ count: number }>>('GetSocialUnread', [id])
+export const sendSocialMention = (id: string, person: SocialPerson, body: string) => {
+  // HybridWebView transports arguments in an HTTP header on Android.
+  const encoded = btoa(Array.from(new TextEncoder().encode(body), byte => String.fromCharCode(byte)).join(''))
+  return invokeClient<string | null>('SendSocialMention', [id, person.id, encodeURIComponent(person.name), encoded])
+}
 
 export interface MarketItem {
   id: number

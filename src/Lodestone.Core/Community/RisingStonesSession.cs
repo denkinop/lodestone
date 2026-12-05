@@ -39,6 +39,15 @@ public sealed class RisingStonesSession(string accountId, bool reusesSession = f
 
     public CommunitySnapshot Snapshot { get { lock (gate) return snapshot; } }
     public bool CanSelectRole { get { lock (gate) return verified; } }
+    public CommunityCharacter? SelectedCharacter
+    {
+        get
+        {
+            lock (gate)
+                return verified ? selectedRole ?? (snapshot.JobProfile is { } profile
+                    ? new(profile.Character, profile.Area, profile.World) : null) : null;
+        }
+    }
 
     public bool HasSelectedRole(CommunityCharacter role)
     {

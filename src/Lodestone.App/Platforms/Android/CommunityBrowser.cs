@@ -9,6 +9,16 @@ internal sealed class CommunityBrowser
 {
     private Connection? connection;
 
+    internal async Task<byte[]?> SocialAsync(SocialRequest request, CommunityCharacter role, Func<bool> isCurrent)
+    {
+        if (connection is not { } current || !await current.Initialization || connection != current
+            || current.SelectingRole || !current.Session.HasSelectedRole(role) || !isCurrent())
+            return null;
+        var result = await current.ReadApiAsync(request.Url, request.Form);
+        return connection == current && !current.SelectingRole && current.Session.HasSelectedRole(role) && isCurrent()
+            ? result : null;
+    }
+
     internal void SetSession(RisingStonesSession? replacement, IReadOnlyList<CommunityLoginCookie> cookies,
         Func<SavedCommunityCookie[], Task>? save = null)
     {
@@ -72,7 +82,7 @@ internal sealed class CommunityBrowser
             if (roles is null || RisingStonesSession.FindCharacterId(roles, target) is not { } characterId)
                 return "石之家角色列表中未找到同一大区和服务器的角色。";
 
-            var reply = await current.ReadApiAsync(RisingStonesSession.SelectRoleUrl, new()
+            var reply = await current.ReadApiAsync(RisingStonesSession.SelectRoleUrl, new Dictionary<string, string>
             {
                 ["character_id"] = characterId,
                 ["platform"] = "2",
@@ -203,7 +213,7 @@ internal sealed class CommunityBrowser
             await SaveCookiesAsync();
         }
 
-        internal async Task<byte[]?> ReadApiAsync(string url, Dictionary<string, string>? form = null)
+        internal async Task<byte[]?> ReadApiAsync(string url, IReadOnlyDictionary<string, string>? form = null)
         {
             var uri = new Uri(url + (url.Contains('?') ? '&' : '?') + "tempsuid=" + Guid.NewGuid().ToString("D"));
             using var request = new HttpRequestMessage(form is null ? HttpMethod.Get : HttpMethod.Post, uri);

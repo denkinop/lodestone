@@ -19,9 +19,25 @@ internal sealed class CommunityBrowser
     private Uri? jobReadUri;
     private Uri? jobLoginCheckUri;
     private Uri? allowedRoleChange;
+    private readonly Dictionary<Uri, string> socialRequests = [];
     private bool selectingRole;
 
     private bool HasBrowser => opening || controller is not null;
+
+    internal async Task<byte[]?> SocialAsync(SocialRequest request, CommunityCharacter role, Func<bool> isCurrent)
+    {
+        if (controller?.CoreWebView2 is not { } core || session is not { } current || !InPortal(core)
+            || selectingRole || !current.HasSelectedRole(role) || !isCurrent())
+            return null;
+        var uri = OfficialRequest(request.Url);
+        socialRequests.Add(uri, request.Form is null ? "GET" : "POST");
+        try
+        {
+            var result = await FetchOfficialAsync(core, uri, request.Form);
+            return !selectingRole && current.HasSelectedRole(role) && isCurrent() ? result : null;
+        }
+        finally { socialRequests.Remove(uri); }
+    }
 
     internal void SetSession(RisingStonesSession? replacement, IReadOnlyList<CommunityLoginCookie> cookies,
         Func<SavedCommunityCookie[], Task>? save = null)
@@ -239,6 +255,14 @@ internal sealed class CommunityBrowser
             {
                 if (Uri.TryCreate(args.Request.Uri, UriKind.Absolute, out var uri))
                 {
+                    if (generation == revision && current.CanSelectRole && !selectingRole && InPortal(core)
+                        && socialRequests.TryGetValue(uri, out var socialMethod)
+                        && (args.Request.Method == socialMethod || args.Request.Method == "OPTIONS"))
+                    {
+                        if (args.Request.Method == socialMethod)
+                            socialRequests.Remove(uri);
+                        return;
+                    }
                     if (generation == revision && current.CanSelectRole && InPortal(core) && allowedRoleChange == uri
                         && args.Request.Method is "POST" or "OPTIONS")
                     {
@@ -367,7 +391,7 @@ internal sealed class CommunityBrowser
     private static Uri OfficialRequest(string url) => new(url + (url.Contains('?') ? '&' : '?')
         + "tempsuid=" + Guid.NewGuid().ToString("D"));
 
-    private async Task<byte[]?> FetchOfficialAsync(CoreWebView2 core, Uri request, Dictionary<string, string>? form = null)
+    private async Task<byte[]?> FetchOfficialAsync(CoreWebView2 core, Uri request, IReadOnlyDictionary<string, string>? form = null)
     {
         var method = form is null ? "GET" : "POST";
         var revision = generation;
@@ -449,6 +473,7 @@ internal sealed class CommunityBrowser
         jobReadUri = null;
         jobLoginCheckUri = null;
         allowedRoleChange = null;
+        socialRequests.Clear();
         selectingRole = false;
         browser?.Close();
     }

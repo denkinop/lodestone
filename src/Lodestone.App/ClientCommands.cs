@@ -19,6 +19,7 @@ internal sealed partial class ClientCommands : IDisposable
     private readonly GamePreview preview;
     private readonly GamePreview wardrobe;
     private readonly CommunityBrowser browser = new();
+    private readonly SocialNotifications socialNotifications;
     private CommunityConnection? community;
     private readonly object gate = new();
     private VersionOperation? active;
@@ -26,8 +27,9 @@ internal sealed partial class ClientCommands : IDisposable
     private string? exdProgress;
     private bool disposed;
 
-    internal ClientCommands()
+    internal ClientCommands(SocialNotifications socialNotifications)
     {
+        this.socialNotifications = socialNotifications;
         versions = new GameVersionService(cdn, Path.Combine(FileSystem.AppDataDirectory, "cdn"));
         game = new GameCommands(versions, GetLobbyVersion, Exd);
         previewSource = new GamePreviewSource(cdn);
@@ -116,7 +118,9 @@ internal sealed partial class ClientCommands : IDisposable
         var snapshot = connection is not null && ReferenceEquals(connection.Owner, game.CurrentCommunity)
             ? connection.Session.Snapshot : null;
         return snapshot is null ? null : new CommunityStatus(snapshot.State, snapshot.JobsStatus, snapshot.JobProfile is { } profile
-                ? new CommunityJobStatus(profile.Character, profile.Area, profile.World, profile.Levels) : null);
+                ? new CommunityJobStatus(profile.Character, profile.Area, profile.World, profile.Levels) : null,
+            connection?.Session.SelectedCharacter is { } role
+                ? new CommunityRoleStatus(role.Character, role.Area, role.World, CachedSocialUnread(connection, role)) : null);
     }
 
     public Task<string?> SelectCommunityCharacter(string contentId) => MainThread.InvokeOnMainThreadAsync(async () =>
@@ -138,6 +142,7 @@ internal sealed partial class ClientCommands : IDisposable
         var owner = game.CurrentCommunity;
         if (ReferenceEquals(owner, community?.Owner))
             return;
+        StopSocialUnreadWatch();
         var session = owner is null ? null : new RisingStonesSession(owner.AccountId, reusesSession: true,
             restoresSavedSession: owner.Ticket is null && owner.SavedCookies.Count > 0);
         Volatile.Write(ref community, owner is not null && session is not null ? new CommunityConnection(owner, session) : null);
@@ -299,6 +304,7 @@ internal sealed partial class ClientCommands : IDisposable
         wardrobe.Dispose();
         game.Dispose();
         Volatile.Write(ref community, null);
+        StopSocialUnreadWatch();
         MainThread.BeginInvokeOnMainThread(() => browser.SetSession(null, []));
         officialHome.Dispose();
         market.Dispose();
@@ -306,7 +312,10 @@ internal sealed partial class ClientCommands : IDisposable
         cdn.Dispose();
     }
 
-    private sealed record CommunityConnection(CommunityAccess Owner, RisingStonesSession Session);
+    private sealed record CommunityConnection(CommunityAccess Owner, RisingStonesSession Session)
+    {
+        internal Dictionary<CommunityCharacter, int> NotifiedUnread { get; } = [];
+    }
 
     private sealed class VersionOperation(Guid id)
     {
@@ -336,7 +345,14 @@ internal sealed record VersionProgress(
 internal sealed record CommunityStatus(
     [property: JsonPropertyName("state")] string State,
     [property: JsonPropertyName("jobsStatus")] string JobsStatus,
-    [property: JsonPropertyName("jobProfile")] CommunityJobStatus? JobProfile);
+    [property: JsonPropertyName("jobProfile")] CommunityJobStatus? JobProfile,
+    [property: JsonPropertyName("selectedRole")] CommunityRoleStatus? SelectedRole);
+
+internal sealed record CommunityRoleStatus(
+    [property: JsonPropertyName("character")] string Character,
+    [property: JsonPropertyName("area")] string Area,
+    [property: JsonPropertyName("world")] string World,
+    [property: JsonPropertyName("unread")] int Unread);
 
 internal sealed record CommunityJobStatus(
     [property: JsonPropertyName("character")] string Character,

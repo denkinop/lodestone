@@ -1,0 +1,118 @@
+/* The official Lodestone icon font maps FFXIV's private-use characters. */
+@font-face {
+  font-family: 'FFXIV Lodestone Symbols';
+  src: url('/fonts/FFXIV_Lodestone_SSF.woff') format('woff');
+  unicode-range: U+E020-E0DB;
+  font-display: swap;
+}
+.social-page { padding-bottom: 30px; }
+.social-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 305px);
+  align-items: start; gap: 16px;
+}
+.social-feed, .social-sidebar { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.section-top, .section-heading, .author { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.section-heading { color: var(--navy); }
+.section-heading h2 { min-width: 0; font-size: 1.04rem; font-weight: 760; }
+.section-icon {
+  display: grid; flex: none; place-items: center; width: 34px; height: 34px;
+  border-radius: 10px; color: var(--blue-hover); background: var(--blue-light);
+}
+.section-icon.violet, .company-logo { color: var(--violet); background: var(--violet-light); }
+.feed-toolbar { flex-wrap: wrap; padding: 11px 14px; }
+.feed-filter { margin-left: auto; }
+.feed-toolbar > .secondary, .mobile-switch { display: inline-flex; align-items: center; gap: 6px; }
+button.mobile-switch { display: none; }
+.feed-card, .side-card { padding: 15px; }
+.side-card > .section-top { margin-bottom: 11px; }
+.count { margin-left: auto; white-space: nowrap; }
+.social-meta { color: var(--muted); font-size: .81rem; line-height: 1.45; }
+.author { overflow-wrap: anywhere; }
+.author strong { color: var(--navy); }
+.author p { margin-top: 2px; }
+.feed-card h3 { margin-top: 11px; color: var(--navy); font-size: 1.04rem; overflow-wrap: anywhere; }
+.social-body {
+  margin-top: 8px; font-family: 'FFXIV Lodestone Symbols', "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55;
+}
+.post-images { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(115px, 100%), 1fr)); gap: 6px; margin-top: 12px; }
+.post-images button { min-width: 0; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--surface); }
+.post-images img { display: block; width: 100%; aspect-ratio: 1.3; object-fit: cover; }
+.single-image img { aspect-ratio: auto; max-height: 360px; object-fit: contain; }
+.post-stats {
+  display: flex; gap: 18px; margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--line);
+  color: var(--muted); font-size: .84rem;
+}
+.post-stats span { display: flex; align-items: center; gap: 5px; }
+.load-more { justify-self: center; }
+.social-status { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 13px 15px; color: var(--muted); font-size: .86rem; }
+.social-page > .social-status { margin-bottom: 12px; }
+.inline-status { padding: 3px 0 9px; }
+.company-profile { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.company-profile h3, .company-board h3 { font-size: .96rem; color: var(--navy); }
+.company-description { white-space: pre-wrap; }
+.company-logo {
+  display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 11px; overflow: hidden;
+}
+.company-logo img { width: 100%; height: 100%; object-fit: contain; }
+.company-facts { margin-top: 12px; padding: 6px 11px; border-radius: var(--control-radius); background: var(--surface); }
+.company-facts > div {
+  display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1fr); gap: 5px;
+  padding-block: 5px; font-size: .81rem;
+}
+.company-facts dt { color: var(--muted); }
+.company-facts dd { text-align: right; overflow-wrap: anywhere; }
+.company-board { border-top: 1px solid var(--line); margin-top: 11px; padding-top: 10px; }
+.company-board .social-body { margin-top: 4px; color: var(--muted); font-size: .86rem; }
+.members-action { width: 100%; margin-top: 12px; }
+.message-launcher {
+  display: flex; position: fixed; align-items: center; gap: 7px; z-index: 4;
+  right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); box-shadow: var(--floating-shadow);
+}
+.message-badge {
+  display: grid; place-items: center; position: absolute; right: -6px; bottom: -3px;
+  min-width: 20px; min-height: 20px; padding: 0 4px; border: 2px solid var(--paper); border-radius: 99px;
+  background: #bc2a48; color: white; font-size: .68rem; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.social-dialog {
+  width: min(390px, calc(100% - 26px)); max-height: calc(100dvh - 30px); padding: 0;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--panel-radius); box-shadow: var(--floating-shadow); overscroll-behavior: contain;
+}
+.social-dialog::backdrop { background: var(--scrim); }
+.dialog-content { padding: 16px; }
+.dialog-header { margin-bottom: 12px; }
+.dialog-close {
+  display: grid; place-items: center; flex: none; width: 33px; height: 33px; margin-left: auto;
+  padding: 0; border-radius: 50%; border: 0; background: var(--surface);
+}
+.dialog-close:hover { background: var(--control-hover); }
+.dialog-header .count + .dialog-close { margin-left: 0; }
+.inbox-dialog { width: min(510px, calc(100% - 26px)); }
+.inbox-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.inbox-dialog .load-more { display: block; margin: 12px auto 0; }
+.audience-notice {
+  margin: 12px 0; padding: 9px 10px; border-radius: var(--control-radius);
+  background: var(--blue-light); color: var(--blue-hover); font-size: .83rem; line-height: 1.5;
+}
+.social-dialog textarea {
+  width: 100%; min-height: 85px; resize: vertical; padding: 9px; border-radius: var(--control-radius);
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit;
+}
+.social-dialog textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.dialog-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin-top: 10px; }
+.dialog-actions small { margin-right: auto; }
+.send-error { margin-top: 5px; font-size: .86rem; }
+.image-dialog { width: max-content; max-width: calc(100% - 30px); }
+.image-dialog .dialog-content { display: grid; gap: 6px; }
+.image-dialog img { max-width: 100%; max-height: calc(100dvh - 95px); object-fit: contain; }
+@container app-content (max-width: 670px) {
+  .social-layout { grid-template-columns: minmax(0, 1fr); }
+  .social-sidebar, .show-sidebar .social-feed { display: none; }
+  .show-sidebar .social-sidebar { display: grid; }
+  button.mobile-switch { display: inline-flex; }
+}
+@container app-content (max-width: 370px) {
+  .feed-toolbar .section-heading { flex-basis: 100%; }
+  .feed-filter { margin-left: 0; margin-right: auto; }
+}

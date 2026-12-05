@@ -9,10 +9,6 @@ public sealed class LodestoneApplication : Application
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var view = new HybridWebView();
-        var commands = new ClientCommands();
-        view.SetInvokeJavaScriptTarget(commands);
-        view.WebResourceRequested += commands.GetGamePreviewResource;
-        view.WebResourceRequested += commands.GetLoginResource;
 #if WINDOWS
         view.HandlerChanged += OnHandlerChanged;
 #endif
@@ -29,6 +25,11 @@ public sealed class LodestoneApplication : Application
             Height = 900,
 #endif
         };
+        var notifications = new SocialNotifications(window);
+        var commands = new ClientCommands(notifications);
+        view.SetInvokeJavaScriptTarget(commands);
+        view.WebResourceRequested += commands.GetGamePreviewResource;
+        view.WebResourceRequested += commands.GetLoginResource;
 #if WINDOWS
         window.Created += (_, _) =>
         {
@@ -37,7 +38,11 @@ public sealed class LodestoneApplication : Application
                 nativeWindow.AppWindow.SetIcon(icon);
         };
 #endif
-        window.Destroying += (_, _) => commands.Dispose();
+        window.Destroying += (_, _) =>
+        {
+            commands.Dispose();
+            notifications.Dispose();
+        };
         return window;
     }
 

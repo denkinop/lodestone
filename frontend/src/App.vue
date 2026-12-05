@@ -10,6 +10,7 @@ import GameLogin from './GameLogin.vue'
 import HomePage from './HomePage.vue'
 import MarketPage from './MarketPage.vue'
 import PageHeading from './PageHeading.vue'
+import SocialPage from './SocialPage.vue'
 import UiIcon from './UiIcon.vue'
 import WardrobePage from './WardrobePage.vue'
 import WeatherPage from './WeatherPage.vue'
@@ -17,11 +18,11 @@ import type { Character } from './character'
 import { communityJobProgress, lobbyJobName, type JobSyncNotice } from './jobs'
 import {
   beginGameLogin, cancelGameOperation, chooseGameCharacter, getCommunityStatus, getCurrentGame, getExdProgress, getExdWeather,
-  getSavedGameArea, refreshExd, refreshLobby, selectCommunityCharacter, selectServiceAccount, signOutGame,
+  getSavedGameArea, getSocialUnread, refreshExd, refreshLobby, selectCommunityCharacter, selectServiceAccount, signOutGame,
   type CommunityStatus, type ExdWeatherView, type GameCharacter, type GameResponse, type WardrobeChange,
 } from './bridge'
 
-type Screen = 'home' | 'choose' | 'profile' | 'wardrobe' | 'weather' | 'market' | 'database' | 'settings'
+type Screen = 'home' | 'choose' | 'profile' | 'social' | 'wardrobe' | 'weather' | 'market' | 'database' | 'settings'
 const screen = ref<Screen>('home')
 const game = ref<GameResponse>()
 const community = ref<CommunityStatus>()
@@ -49,6 +50,26 @@ let communityRetry: { id: string; attempts: number; after: number } | undefined
 const syncingCommunity = ref(false)
 
 const gameCharacter = computed(() => game.value?.current)
+const socialRoleReady = computed(() => {
+  const role = community.value?.selectedRole
+  const character = gameCharacter.value
+  return Boolean(role && character && role.character === character.name && role.area === character.area && role.world === character.homeWorld)
+})
+const socialCharacterId = computed(() => socialRoleReady.value ? gameCharacter.value?.id : undefined)
+const socialUnread = computed(() => socialCharacterId.value ? community.value?.selectedRole?.unread ?? 0 : 0)
+
+async function refreshSocialUnread() {
+  const id = socialCharacterId.value
+  if (!id) return
+  try {
+    await getSocialUnread(id)
+  } catch {
+    // Keep the last confirmed count while the connection is unavailable.
+  }
+}
+
+watch(socialCharacterId, refreshSocialUnread, { flush: 'sync' })
+
 const needsCommunityLogin = computed(() => community.value?.state === 'expired')
 const navigationCharacterName = computed(() => gameCharacter.value?.name ?? (game.value ? '未选择角色' : '未登录'))
 const characterPrompt = computed(() => restoring.value ? '正在恢复已保存的登录…'
@@ -392,7 +413,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="app-shell">
-    <AppNavigation :current="screen === 'choose' ? 'settings' : screen" @navigate="go">
+    <AppNavigation :current="screen === 'choose' ? 'settings' : screen" :social-unread="socialUnread > 0" @navigate="go">
       <template #character="{ compact }">
         <div class="navigation-character" :class="{ 'is-compact': compact }" :title="navigationCharacterName">
           <span class="character-avatar">
@@ -432,6 +453,23 @@ onBeforeUnmount(() => {
           </section>
         </template>
       </HomePage>
+
+      <SocialPage v-if="screen === 'social' && socialCharacterId" :key="socialCharacterId"
+        :character-id="socialCharacterId" :unread="socialUnread" @refresh-unread="refreshSocialUnread" />
+      <main v-else-if="screen === 'social'">
+        <PageHeading title="社交" />
+        <section class="paper settings-row social-sign-in">
+          <span role="status">{{ restoring || syncingCommunity || community?.state === 'starting'
+            ? '正在连接石之家…' : gameCharacter ? '登录石之家并同步当前角色后即可查看社交动态。' : '请在设置中登录并选择角色。' }}</span>
+          <template v-if="!restoring && !signingOut && !syncingCommunity && community?.state !== 'starting'">
+            <button v-if="gameCharacter && (community?.state === 'connected' || community?.state === 'unbound')"
+              class="secondary" type="button" @click="handleJobSync('retry')">同步角色</button>
+            <button v-else class="secondary" type="button" @click="gameCharacter ? startCommunityLogin() : go('settings')">
+              {{ gameCharacter ? '登录石之家' : '前往设置' }}
+            </button>
+          </template>
+        </section>
+      </main>
 
       <KeepAlive>
         <WeatherPage v-if="screen === 'weather' && exd" :catalog="exd.catalog" />
@@ -591,6 +629,7 @@ onBeforeUnmount(() => {
 .account-provider-row button { flex: none; margin-left: auto; }
 .account-provider-copy p { margin-top: 4px; }
 .account-status { color: var(--muted); font-size: .875rem; }
+.social-sign-in { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; color: var(--muted); }
 .community-login-dialog {
   width: min(420px, calc(100% - 26px)); padding: 20px; color: var(--ink); background: var(--paper);
   border: 1px solid var(--line); border-radius: var(--panel-radius); box-shadow: var(--panel-shadow);

@@ -2,9 +2,9 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import UiIcon from './UiIcon.vue'
 
-type Destination = 'home' | 'profile' | 'wardrobe' | 'weather' | 'market' | 'database' | 'settings'
+type Destination = 'home' | 'profile' | 'social' | 'wardrobe' | 'weather' | 'market' | 'database' | 'settings'
 
-defineProps<{ current: Destination }>()
+defineProps<{ current: Destination; socialUnread: boolean }>()
 const emit = defineEmits<{ navigate: [destination: Destination] }>()
 
 const sections = [
@@ -13,6 +13,7 @@ const sections = [
     items: [
       { destination: 'home', label: '首页', icon: 'home' },
       { destination: 'profile', label: '角色', icon: 'user' },
+      { destination: 'social', label: '社交', icon: 'users' },
       { destination: 'settings', label: '设置', icon: 'settings' },
     ],
   },
@@ -83,10 +84,13 @@ onBeforeUnmount(() => mobileViewport.removeEventListener('change', syncViewport)
         <section v-for="section in sections" :key="section.label" class="nav-section" :aria-label="section.label">
           <h2 class="sidebar-label">{{ section.label }}</h2>
           <button v-for="item in section.items" :key="item.destination" type="button" class="nav-item" :data-destination="item.destination"
-            :aria-current="current === item.destination ? 'page' : undefined" :aria-label="item.label"
-            :title="!mobile && collapsed ? item.label : undefined" @click="navigate(item.destination)">
+            :aria-current="current === item.destination ? 'page' : undefined"
+            :aria-label="item.destination === 'social' && socialUnread ? '社交，有未读消息' : item.label"
+            :title="!mobile && collapsed ? (item.destination === 'social' && socialUnread ? '社交，有未读消息' : item.label) : undefined"
+            @click="navigate(item.destination)">
             <span class="nav-item-icon"><UiIcon :name="item.icon" :size="17" /></span>
             <span class="sidebar-label">{{ item.label }}</span>
+            <span v-if="item.destination === 'social' && socialUnread" class="nav-unread-dot" aria-hidden="true"></span>
           </button>
         </section>
       </nav>
@@ -140,7 +144,8 @@ onBeforeUnmount(() => mobileViewport.removeEventListener('change', syncViewport)
 .nav-section { display: grid; gap: 4px; }
 .nav-section + .nav-section { margin-top: 15px; }
 .nav-section h2 { padding: 0 10px 3px; color: var(--muted); font-size: .75rem; font-weight: 650; }
-.nav-item { gap: 10px; min-height: 44px; padding: 7px 10px; border-radius: 999px; text-align: left; font-size: .9rem; font-weight: 600; }
+.nav-item { position: relative; gap: 10px; min-height: 44px; padding: 7px 10px; border-radius: 999px; text-align: left; font-size: .9rem; font-weight: 600; }
+.nav-unread-dot { flex: none; width: 8px; height: 8px; margin-inline: auto 5px; border-radius: 50%; background: #bc2a48; }
 .nav-item-icon {
   display: grid;
   flex: none;
@@ -167,6 +172,7 @@ onBeforeUnmount(() => mobileViewport.removeEventListener('change', syncViewport)
 .is-collapsed .sidebar-heading { flex-direction: column; margin-inline: 7px; padding-inline: 3px; }
 .is-collapsed .sidebar-label { display: none; }
 .is-collapsed .nav-item { justify-content: center; padding-inline: 0; }
+.is-collapsed .nav-unread-dot { position: absolute; top: 8px; right: 10px; margin: 0; }
 .is-collapsed .nav-section + .nav-section { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 
 .mobile-header {
