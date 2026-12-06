@@ -25,6 +25,7 @@ const groups = [
   ] },
 ]
 const slotLabels = new Map(groups.flatMap(group => group.slots.map(slot => [slot.key, slot.label] as const)))
+const emptyOutfit: readonly WardrobeChange[] = Array.from(slotLabels.keys(), slot => ({ slot, itemId: 0 }))
 
 const canvas = ref<HTMLCanvasElement>()
 const stage = ref<HTMLElement>()
@@ -49,6 +50,7 @@ const cameraHeight = ref(0)
 const showHead = ref(true)
 const showPortrait = ref(true)
 const pending = shallowRef(props.draft)
+const allUnequipped = computed(() => pending.value.length === emptyOutfit.length && pending.value.every(change => change.itemId === 0))
 const shown = shallowRef<{
   changes: readonly WardrobeChange[]
   covered: Record<string, string>
@@ -268,7 +270,10 @@ onBeforeUnmount(() => {
 <template>
   <main class="wardrobe-page">
     <PageHeading title="衣橱">
-      <button v-if="canPreview" type="button" class="secondary" :disabled="!pending.length" @click="schedulePreview([])">全部还原</button>
+      <div v-if="canPreview" class="wardrobe-heading-actions">
+        <button type="button" class="secondary" :disabled="allUnequipped" @click="schedulePreview(emptyOutfit)">全部卸下</button>
+        <button type="button" class="secondary" :disabled="!pending.length" @click="schedulePreview([])">全部还原</button>
+      </div>
     </PageHeading>
 
     <CharacterSettingsPrompt v-if="!canPreview || !character"
@@ -395,6 +400,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.wardrobe-heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .wardrobe-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
 .wardrobe-stage { position: sticky; top: 14px; overflow: hidden; }
 .wardrobe-figure {
