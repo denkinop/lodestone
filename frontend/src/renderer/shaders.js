@@ -282,7 +282,11 @@ void main() {
 
     vec3 view = normalize(camera - vPosition);
     vec3 n = normalize(vNormal);
-    if (dot(n, view) < 0.0) n = -n;
+    float facing = dot(n, view);
+    if (facing < 0.0) {
+        // Keep grazing normals continuous across the silhouette. The iris has its own lighting model.
+        n = surface == 3 ? -n : normalize(mix(reflect(n, view), -n, smoothstep(0.0, 0.65, -facing)));
+    }
     vec3 geometric = n;
     mat3 frame = surfaceFrame(n);
     if (hasNormalMap) {
