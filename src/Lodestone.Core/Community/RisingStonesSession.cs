@@ -29,7 +29,7 @@ public sealed class RisingStonesSession(string accountId, bool reusesSession = f
         ? new("starting", "正在通过盛趣会话验证石之家", [])
         : new("confirmation", "石之家需要单独确认，可继续查看游戏角色", []);
     private bool verified;
-    private bool knownLogin = restoresSavedSession;
+    private bool hasVerifiedLogin;
     private CommunityBinding[]? bindingSummary;
     private CommunityBinding? currentRole;
     private CommunityCharacter? selectedRole;
@@ -39,6 +39,7 @@ public sealed class RisingStonesSession(string accountId, bool reusesSession = f
 
     public CommunitySnapshot Snapshot { get { lock (gate) return snapshot; } }
     public bool CanSelectRole { get { lock (gate) return verified; } }
+    public bool HasVerifiedLogin { get { lock (gate) return hasVerifiedLogin; } }
     public CommunityCharacter? SelectedCharacter
     {
         get
@@ -194,7 +195,7 @@ public sealed class RisingStonesSession(string accountId, bool reusesSession = f
             if (!verified)
                 snapshot = new("connected", "石之家会话已验证，正在检查社区角色", []);
             verified = true;
-            knownLogin = true;
+            hasVerifiedLogin = true;
             if (requiresRole && selectedRole is null)
                 RequireCommunityRole();
         }
@@ -405,8 +406,11 @@ public sealed class RisingStonesSession(string accountId, bool reusesSession = f
             Unverified("failed", "无法打开石之家官方确认窗口");
     }
 
-    private void RequireLogin() => Unverified(knownLogin ? "expired" : "confirmation",
-        knownLogin ? "石之家登录已失效" : "请登录石之家");
+    private void RequireLogin()
+    {
+        var knownLogin = restoresSavedSession || hasVerifiedLogin;
+        Unverified(knownLogin ? "expired" : "confirmation", knownLogin ? "石之家登录已失效" : "请登录石之家");
+    }
 
     private void Unverified(string state, string detail)
     {

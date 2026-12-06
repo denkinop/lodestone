@@ -168,6 +168,7 @@ public sealed class CommunityTests
         var saved = new RisingStonesSession("fixture", reusesSession: true, restoresSavedSession: true);
         Assert.True(saved.ObserveAuthenticationFailure(status, body));
         Assert.Equal("expired", saved.Snapshot.State);
+        Assert.False(saved.HasVerifiedLogin);
 
         var verified = new RisingStonesSession("fixture");
         verified.ObserveLogin("""{"data":{"isLogin":true,"sndaId":"fixture"}}"""u8.ToArray());
@@ -176,6 +177,7 @@ public sealed class CommunityTests
         verified.Closed();
         Assert.Equal("expired", verified.Snapshot.State);
         Assert.False(verified.CanSelectRole);
+        Assert.True(verified.HasVerifiedLogin);
     }
 
     [Fact]

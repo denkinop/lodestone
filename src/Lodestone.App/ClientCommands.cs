@@ -112,16 +112,26 @@ internal sealed partial class ClientCommands : IDisposable
     public GameProgress? GetGameProgress(string id) => game.GetProgress(id);
     public bool CancelGameOperation(string id) => game.Cancel(id);
     public Task<bool> SignOutGame() => game.SignOutAsync();
-    public CommunityStatus? GetCommunityStatus()
+    public Task<CommunityStatus?> GetCommunityStatus() => MainThread.InvokeOnMainThreadAsync<CommunityStatus?>(() =>
     {
-        var connection = Volatile.Read(ref community);
-        var snapshot = connection is not null && ReferenceEquals(connection.Owner, game.CurrentCommunity)
-            ? connection.Session.Snapshot : null;
-        return snapshot is null ? null : new CommunityStatus(snapshot.State, snapshot.JobsStatus, snapshot.JobProfile is { } profile
+        if (Volatile.Read(ref community) is not { } connection || !ReferenceEquals(connection.Owner, game.CurrentCommunity))
+            return null;
+        var snapshot = connection.Session.Snapshot;
+        var expired = snapshot.State == "expired";
+        var savedCookiesRejected = !connection.UsesRefreshedLogin && connection.Owner.Ticket is null
+            && snapshot.State is "confirmation" or "identity" or "failed";
+        if (connection.Owner.Remember && (savedCookiesRejected || expired && (!connection.UsesRefreshedLogin || connection.Session.HasVerifiedLogin)))
+        {
+            connection = StartCommunityRefresh(connection, expired);
+            snapshot = connection.Session.Snapshot;
+        }
+        var state = connection.ReplacesExpiredLogin && !connection.Session.HasVerifiedLogin
+            && snapshot.State is "confirmation" or "identity" or "failed" ? "expired" : snapshot.State;
+        return new CommunityStatus(state, snapshot.JobsStatus, snapshot.JobProfile is { } profile
                 ? new CommunityJobStatus(profile.Character, profile.Area, profile.World, profile.Levels) : null,
-            connection?.Session.SelectedCharacter is { } role
+            connection.Session.SelectedCharacter is { } role
                 ? new CommunityRoleStatus(role.Character, role.Area, role.World, CachedSocialUnread(connection, role)) : null);
-    }
+    });
 
     public Task<string?> SelectCommunityCharacter(string contentId) => MainThread.InvokeOnMainThreadAsync(async () =>
     {
@@ -143,17 +153,58 @@ internal sealed partial class ClientCommands : IDisposable
         if (ReferenceEquals(owner, community?.Owner))
             return;
         StopSocialUnreadWatch();
-        var session = owner is null ? null : new RisingStonesSession(owner.AccountId, reusesSession: true,
-            restoresSavedSession: owner.Ticket is null && owner.SavedCookies.Count > 0);
-        Volatile.Write(ref community, owner is not null && session is not null ? new CommunityConnection(owner, session) : null);
-        browser.SetSession(session, owner?.FederatedCookies ?? [],
-            owner is { Remember: true } ? cookies => game.SaveCommunityAsync(owner, cookies) : null);
-        if (owner is null || session is null)
+        if (owner is null)
+        {
+            Volatile.Write(ref community, null);
+            browser.SetSession(null, []);
             return;
+        }
+        var session = new RisingStonesSession(owner.AccountId, reusesSession: true,
+            restoresSavedSession: owner.Ticket is null && owner.SavedCookies.Count > 0);
+        var connection = new CommunityConnection(owner, session);
+        Volatile.Write(ref community, connection);
+        SetCommunityBrowser(connection, owner.FederatedCookies);
         if (owner.Ticket is { } exchange)
             _ = ResumeCommunityAsync(owner, session, exchange);
         else
             _ = browser.ResumeSavedAsync(owner.SavedCookies);
+    }
+
+    private CommunityConnection StartCommunityRefresh(CommunityConnection previous, bool expired)
+    {
+        var replacement = previous with
+        {
+            Session = new RisingStonesSession(previous.Owner.AccountId, reusesSession: true, restoresSavedSession: expired),
+            UsesRefreshedLogin = true,
+            ReplacesExpiredLogin = expired
+        };
+        Volatile.Write(ref community, replacement);
+        StopSocialUnreadWatch();
+        browser.SetSession(null, []);
+        _ = ResumeCommunityFromSavedLoginAsync(replacement);
+        return replacement;
+    }
+
+    private async Task ResumeCommunityFromSavedLoginAsync(CommunityConnection connection)
+    {
+        var owner = connection.Owner;
+        var refreshed = await game.RefreshCommunityAsync(owner);
+        if (!ReferenceEquals(community, connection) || !ReferenceEquals(game.CurrentCommunity, owner))
+            return;
+        if (refreshed is null)
+        {
+            connection.Session.RequireConfirmation();
+            return;
+        }
+        SetCommunityBrowser(connection, refreshed.FederatedCookies);
+        await browser.ResumeAsync(refreshed.Ticket.TakeCallback(), refreshed.Ticket.Code);
+    }
+
+    private void SetCommunityBrowser(CommunityConnection connection, IReadOnlyList<CommunityLoginCookie> federatedCookies)
+    {
+        var owner = connection.Owner;
+        browser.SetSession(connection.Session, federatedCookies,
+            owner.Remember ? cookies => game.SaveCommunityAsync(owner, cookies) : null);
     }
 
     private async Task ResumeCommunityAsync(
@@ -312,7 +363,8 @@ internal sealed partial class ClientCommands : IDisposable
         cdn.Dispose();
     }
 
-    private sealed record CommunityConnection(CommunityAccess Owner, RisingStonesSession Session)
+    private sealed record CommunityConnection(CommunityAccess Owner, RisingStonesSession Session,
+        bool UsesRefreshedLogin = false, bool ReplacesExpiredLogin = false)
     {
         internal Dictionary<CommunityCharacter, int> NotifiedUnread { get; } = [];
     }

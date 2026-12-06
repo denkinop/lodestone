@@ -65,10 +65,12 @@ button.mobile-switch { display: none; }
 .company-board { border-top: 1px solid var(--line); margin-top: 11px; padding-top: 10px; }
 .company-board .social-body { margin-top: 4px; color: var(--muted); font-size: .86rem; }
 .members-action { width: 100%; margin-top: 12px; }
-.message-launcher {
-  display: flex; position: fixed; align-items: center; gap: 7px; z-index: 4;
-  right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); box-shadow: var(--floating-shadow);
+.social-actions {
+  display: flex; position: fixed; gap: 8px; z-index: 4;
+  right: max(18px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom));
 }
+.social-actions > button { box-shadow: var(--floating-shadow); }
+.message-launcher { position: relative; gap: 7px; }
 .message-badge {
   display: grid; place-items: center; position: absolute; right: -6px; bottom: -3px;
   min-width: 20px; min-height: 20px; padding: 0 4px; border: 2px solid var(--paper); border-radius: 99px;

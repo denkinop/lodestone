@@ -281,6 +281,7 @@ async function pollCommunity(token: number) {
     if (token !== generation) return
     if (snapshot) {
       const previouslyExpired = needsCommunityLogin.value
+      if (snapshot.state === 'starting' && community.value?.state !== 'starting') communityRetry = undefined
       community.value = snapshot
       if (needsCommunityLogin.value && !previouslyExpired && !showLogin.value)
         communityLoginDialog.value?.showModal()
@@ -603,7 +604,7 @@ onBeforeUnmount(() => {
   <dialog ref="communityLoginDialog" class="community-login-dialog" role="alertdialog"
     aria-labelledby="community-login-title" aria-describedby="community-login-description">
     <h2 id="community-login-title">石之家登录已失效</h2>
-    <p id="community-login-description">可能是因为你在其他设备登录了石之家。是否重新登录以继续同步职业等级？</p>
+    <p id="community-login-description">重新登录后可继续同步职业等级和查看社交动态。</p>
     <form method="dialog">
       <button class="secondary" type="submit" autofocus>稍后</button>
       <button class="primary" type="button" :disabled="lobbyBusy || choosing || signingOut" @click="startCommunityLogin">重新登录</button>

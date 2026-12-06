@@ -21,6 +21,7 @@ const paths: Record<string, string> = {
   market: 'M4 10v10h16V10M3 10l2-6h14l2 6M3 10h18M9 20v-5h6v5',
   search: 'M16.5 10.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.8 4.2 4.8 4.8',
   arrow: 'M4 12h15m-6-6 6 6-6 6',
+  up: 'M12 19V5m-6 6 6-6 6 6',
   check: 'm5 12 4 4 10-10',
   swap: 'M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4',
   home: 'm3 10 9-7 9 7m-16-1v11h5v-6h4v6h5V9',

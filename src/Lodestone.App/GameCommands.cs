@@ -17,6 +17,7 @@ internal sealed class GameCommands(GameVersionService versions, Func<int> lobbyV
     private readonly GameAreaDirectory directory = new(Path.Combine(FileSystem.AppDataDirectory, "game-areas.js"));
     private readonly GameLobbyClient lobby = new();
     private readonly SavedGameLoginStore savedLogins = new();
+    private readonly SemaphoreSlim savedAuthorization = new(1);
     private readonly CharacterCache cache = new(FileSystem.AppDataDirectory);
     private readonly object gate = new();
     private Dictionary<int, GameArea> areas = [];
@@ -118,9 +119,8 @@ internal sealed class GameCommands(GameVersionService versions, Func<int> lobbyV
                     return Failed("已退出登录");
                 if (disposed)
                     return response;
-                var attempt = new CommunityAttempt(auth, authorization);
-                next.Community = community with { Remember = credentialStored, Ticket = attempt.Ticket };
-                next.CommunityAttempt = attempt;
+                var ticket = IssueCommunityTicketAsync(auth, authorization, next.Lifetime.Token);
+                next.Community = community with { Remember = credentialStored, Ticket = ticket };
                 ClearSession();
                 session = next;
                 auth = null;
@@ -188,11 +188,24 @@ internal sealed class GameCommands(GameVersionService versions, Func<int> lobbyV
         finally { Finish(current); }
     }
 
-    private Task<bool> SaveLoginAsync(LoginOperation current, Guid installation, int areaId, string areaName, SavedGameLogin login,
-        CancellationToken token)
+    internal Task<CommunityRefresh?> RefreshCommunityAsync(CommunityAccess owner)
     {
         lock (gate)
-            return current.SignedOut ? Task.FromResult(false) : savedLogins.SaveAsync(installation, areaId, areaName, login, token);
+            return owner.Remember && session is { } active && ReferenceEquals(active.Community, owner)
+                ? RefreshCommunityAsync(active, active.Lifetime.Token) : Task.FromResult<CommunityRefresh?>(null);
+    }
+
+    private async Task<CommunityRefresh?> RefreshCommunityAsync(GameSession active, CancellationToken token)
+    {
+        try
+        {
+            var installation = GetInstallation();
+            using var auth = new SdoAuthenticator(installation);
+            var authorization = await RestoreAuthorizationAsync(active, active.AreaName, auth, installation, token);
+            var ticket = await authorization.ExchangeForCommunityAsync(token);
+            return new(ticket, authorization.CommunityCookies);
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException) { return null; }
     }
 
     internal Task SaveCommunityAsync(CommunityAccess owner, SavedCommunityCookie[] cookies)
@@ -242,7 +255,7 @@ internal sealed class GameCommands(GameVersionService versions, Func<int> lobbyV
             var area = entries.FirstOrDefault(entry => entry.Id == authorized.AreaId) ?? knownArea;
             if (area is null)
                 return Failed("当前大区不在官方大区列表中");
-            var authorization = authorized.Authorization ?? await AuthorizeLobbyAsync(current, authorized, area);
+            var authorization = authorized.Authorization ?? await AuthorizeLobbyAsync(authorized, area.Name, current.Cancellation.Token);
             var result = await ReadLobbyAsync(current, area, authorization, index == -1 ? null : index);
             var catalog = authorized.Catalog.WithRoster(result);
             lock (gate)
@@ -267,17 +280,33 @@ internal sealed class GameCommands(GameVersionService versions, Func<int> lobbyV
         finally { Finish(current); }
     }
 
-    private async Task<GameAuthorization> AuthorizeLobbyAsync(LoginOperation current, GameSession session, GameArea area)
+    private async Task<GameAuthorization> AuthorizeLobbyAsync(GameSession active, string areaName, CancellationToken token)
     {
         var installation = GetInstallation();
-        var saved = await savedLogins.ReadAsync(installation);
-        if (saved is null || saved.AreaId != area.Id || saved.Login.AccountId != session.Community.AccountId)
-            throw new SavedGameLoginRejectedException();
         using var auth = new SdoAuthenticator(installation);
-        return await auth.RestoreAsync(saved.Login, async renewed =>
+        return await RestoreAuthorizationAsync(active, areaName, auth, installation, token);
+    }
+
+    private async Task<GameAuthorization> RestoreAuthorizationAsync(GameSession active, string areaName, SdoAuthenticator auth,
+        Guid installation, CancellationToken token)
+    {
+        // Lobby and community must read and rotate the same saved key one at a time.
+        await savedAuthorization.WaitAsync(token);
+        try
         {
-            await SaveLoginAsync(current, installation, area.Id, area.Name, renewed, CancellationToken.None);
-        }, current.Cancellation.Token);
+            var saved = await savedLogins.ReadAsync(installation);
+            token.ThrowIfCancellationRequested();
+            if (saved is null || saved.AreaId != active.AreaId || saved.Login.AccountId != active.Community.AccountId)
+                throw new SavedGameLoginRejectedException();
+            return await auth.RestoreAsync(saved.Login, renewed =>
+            {
+                lock (gate)
+                    return ReferenceEquals(session, active) && operation?.Persistence is null
+                        ? savedLogins.SaveAsync(installation, active.AreaId, areaName, renewed, CancellationToken.None)
+                        : Task.CompletedTask;
+            }, token);
+        }
+        finally { savedAuthorization.Release(); }
     }
 
     internal GameResponse ChooseCharacter(string id)
@@ -420,8 +449,13 @@ internal sealed class GameCommands(GameVersionService versions, Func<int> lobbyV
 
     private void ClearSession()
     {
-        session?.CommunityAttempt?.Dispose();
+        var previous = session;
         session = null;
+        if (previous is not null)
+        {
+            previous.Lifetime.Cancel();
+            previous.Lifetime.Dispose();
+        }
     }
 
     private bool Matches(string requestId) =>
@@ -507,42 +541,28 @@ internal sealed class GameCommands(GameVersionService versions, Func<int> lobbyV
         CachedCatalog catalog)
     {
         internal Guid Id { get; } = Guid.NewGuid();
+        internal CancellationTokenSource Lifetime { get; } = new();
         internal GameAuthorization? Authorization { get; set; }
         internal int AreaId { get; } = areaId;
         internal string AreaName { get; set; } = areaName;
         internal string Directory { get; } = directory;
         internal CommunityAccess Community { get; set; } = community;
-        internal CommunityAttempt? CommunityAttempt { get; set; }
         internal CachedCatalog Catalog { get; set; } = catalog;
         internal int? ViewIndex { get; set; } = catalog.Choice?.Index ?? catalog.ViewIndex;
     }
 
-    private sealed class CommunityAttempt : IDisposable
+    private static async Task<CommunityTicketResult> IssueCommunityTicketAsync(SdoAuthenticator auth, GameAuthorization owner,
+        CancellationToken token)
     {
-        private readonly CancellationTokenSource cancellation = new();
-
-        internal CommunityAttempt(SdoAuthenticator auth, GameAuthorization owner) =>
-            Ticket = IssueAsync(auth, owner, cancellation.Token);
-
-        internal Task<CommunityTicketResult> Ticket { get; }
-
-        private static async Task<CommunityTicketResult> IssueAsync(
-            SdoAuthenticator auth, GameAuthorization owner, CancellationToken token)
-        {
-            using (auth)
-                return await owner.ExchangeForCommunityAsync(token);
-        }
-
-        public void Dispose()
-        {
-            cancellation.Cancel();
-            cancellation.Dispose();
-        }
+        using (auth)
+            return await owner.ExchangeForCommunityAsync(token);
     }
 }
 
 internal sealed record CommunityAccess(string AccountId, int AreaId, bool Remember, IReadOnlyList<CommunityLoginCookie> FederatedCookies,
     IReadOnlyList<SavedCommunityCookie> SavedCookies, Task<CommunityTicketResult>? Ticket);
+
+internal sealed record CommunityRefresh(CommunityTicketResult Ticket, IReadOnlyList<CommunityLoginCookie> FederatedCookies);
 
 internal sealed record AreaResponse(
     [property: JsonPropertyName("areas")] AreaOption[] Areas,

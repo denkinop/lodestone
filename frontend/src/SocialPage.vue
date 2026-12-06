@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   getSocialCompany, getSocialFeed, getSocialFriends, getSocialInbox, getSocialMembers, sendSocialMention,
   type SocialCompany, type SocialMention, type SocialPerson, type SocialPost, type SocialResult,
@@ -32,6 +32,8 @@ const sending = ref(false)
 const notice = ref('')
 const preview = ref('')
 const logoFailed = ref(false)
+const page = ref<HTMLElement>()
+const scrolled = ref(false)
 let feedVersion = 0
 
 const guild = computed(() => company.data?.company)
@@ -178,11 +180,26 @@ function timeLabel(value: string | null) {
   return value?.replace('T', ' ').replace(/:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?$/, '') ?? ''
 }
 
-onMounted(readPage)
+function updateScrollPosition() {
+  scrolled.value = window.scrollY > 0
+}
+
+function scrollToTop() {
+  page.value?.focus({ preventScroll: true })
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  window.scrollTo({ top: 0, behavior: reduceMotion ? 'instant' : 'smooth' })
+}
+
+onMounted(() => {
+  readPage()
+  updateScrollPosition()
+  window.addEventListener('scroll', updateScrollPosition, { passive: true })
+})
+onBeforeUnmount(() => window.removeEventListener('scroll', updateScrollPosition))
 </script>
 
 <template>
-  <main class="social-page">
+  <main ref="page" class="social-page" tabindex="-1">
     <PageHeading title="社交">
       <button class="secondary mobile-switch" type="button" aria-controls="social-sidebar"
         :aria-pressed="showSidebar" @click="showSidebar = !showSidebar">
@@ -286,11 +303,16 @@ onMounted(readPage)
       </aside>
     </div>
 
-    <button class="primary message-launcher" type="button" aria-haspopup="dialog" aria-controls="social-inbox"
-      :aria-label="unread ? '消息，' + unread + ' 条未读' : '消息'" @click="openInbox">
-      <UiIcon name="message" :size="19" />消息
-      <span v-if="unread" class="message-badge" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
-    </button>
+    <div class="social-actions">
+      <button v-if="scrolled" class="secondary" type="button" @click="scrollToTop">
+        <UiIcon name="up" :size="18" />回到顶部
+      </button>
+      <button class="primary message-launcher" type="button" aria-haspopup="dialog" aria-controls="social-inbox"
+        :aria-label="unread ? '消息，' + unread + ' 条未读' : '消息'" @click="openInbox">
+        <UiIcon name="message" :size="19" />消息
+        <span v-if="unread" class="message-badge" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
+      </button>
+    </div>
 
     <dialog ref="membersDialog" class="social-dialog" aria-labelledby="social-members-title" @click.self="membersDialog?.close()">
       <div class="dialog-content">
